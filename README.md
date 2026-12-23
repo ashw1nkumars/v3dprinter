@@ -55,6 +55,29 @@ Tools:
 The server offers protocol versions 2025-06-18, 2025-03-26 and 2024-11-05 and echoes the one the
 client asks for.
 
+## Browser editor
+
+![The slicer view cutting a knob at 4.4 mm](docs/img/web-slicer-desktop.png)
+
+A Vite and TypeScript app in `web/` runs the same Rust code as WebAssembly in a worker: the source is
+compiled and meshed on every edit (debounced, with a busy state), and the preview mesh is shown with
+three.js. The signature feature is the slicer view: drag the layer slider, or press play, to cut the part
+at a height. Everything above the cut fades to a ghost, the cut face is outlined in the accent colour,
+and play prints the part layer by layer in 0.2 mm steps (with reduced motion enabled it stays a still
+at full height and the slider remains available). STL, 3MF and GLB downloads re-mesh the part at full
+resolution (the live preview uses 112 cells along the longest side).
+
+```
+cd web
+npm ci
+npm run wasm      # needs the wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.130
+npm run dev       # http://localhost:5181
+npm test          # vitest
+npm run build
+```
+
+<img src="docs/img/web-slicer-mobile.png" alt="The same view on a phone" width="240">
+
 ## Development
 
 ```
