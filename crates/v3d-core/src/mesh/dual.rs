@@ -125,9 +125,13 @@ pub fn contour(sdf: &Sdf, grid: &Grid) -> Mesh {
     let mut vertex_start = Vec::with_capacity(cells.len());
     for cell in &cells {
         vertex_start.push(positions.len() as u32);
-        let lo = grid.corner(cell.at[0], cell.at[1], cell.at[2]);
-        let hi = lo + Vec3::splat(grid.h);
+        // Keep vertices strictly inside their cell: two cells can never put a vertex at the
+        // same position, which a slicer would weld into a pinch.
+        let inset = Vec3::splat(grid.h * 1e-3);
+        let lo = grid.corner(cell.at[0], cell.at[1], cell.at[2]) + inset;
+        let hi = lo - inset + Vec3::splat(grid.h) - inset;
         let patch_of_edge = tab.patch_of_edge(cell.mask, cell.flips);
+        let first_in_cell = positions.len();
         for patch in 0..tab.patch_count(cell.mask, cell.flips) as i8 {
             let (mut pts, mut nrm) = (Vec::new(), Vec::new());
             for (e, &p) in patch_of_edge.iter().enumerate() {
@@ -140,8 +144,18 @@ pub fn contour(sdf: &Sdf, grid: &Grid) -> Mesh {
                 pts.push(hit.pos);
                 nrm.push(hit.normal);
             }
-            let p = qef::solve(&pts, &nrm, lo, hi);
-            positions.push([p.x as f32, p.y as f32, p.z as f32]);
+            let mut p = qef::solve(&pts, &nrm, lo, hi);
+            // Patches of one cell that solve to the same point (clamped to the same corner)
+            // are moved apart, again so that no two vertices share a position.
+            let step = grid.h * 2e-4;
+            let mut dir = 0;
+            let as_f32 = |p: Vec3| [p.x as f32, p.y as f32, p.z as f32];
+            while positions[first_in_cell..].contains(&as_f32(p)) && dir < 8 {
+                let sign = |bit: usize| if dir >> bit & 1 == 1 { -1.0 } else { 1.0 };
+                p = (p + vec3(sign(0), sign(1), sign(2)) * step).max(lo).min(hi);
+                dir += 1;
+            }
+            positions.push(as_f32(p));
         }
     }
 
