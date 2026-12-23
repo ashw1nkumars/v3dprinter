@@ -1,0 +1,7 @@
+# Cable clip: a C-shaped ring on a foot plate with two screw holes
+let foot  = box(32, 16, 3, r=1)
+let ring  = cylinder(d=14, h=10)
+let clip  = ring - cylinder(d=7, h=30) - box(3.6, 10, 30) |> at(y=6)
+let screw = cylinder(d=3.4, h=10) |> array(2, dx=24)
+
+foot + clip - screw

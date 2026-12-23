@@ -1,0 +1,6 @@
+# Lattice cube: 2 mm struts in a 3 x 3 x 3 frame, 40 mm on a side
+let up    = box(2, 2, 40) |> grid(nx=3, ny=3, dx=19, dy=19)
+let along_x = box(40, 2, 2) |> grid(ny=3, nz=3, dy=19, dz=19) |> at(z=19)
+let along_y = box(2, 40, 2) |> grid(nx=3, nz=3, dx=19, dz=19) |> at(z=19)
+
+up + along_x + along_y
