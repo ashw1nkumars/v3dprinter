@@ -93,6 +93,14 @@ impl Mesh {
             / 6.0
     }
 
+    /// Put the bottom exactly on `z`: vertices that dipped below it (the mesher places a vertex
+    /// anywhere inside its cell) are moved up onto the plane. Connectivity is untouched.
+    pub fn clamp_min_z(&mut self, z: f32) {
+        for p in &mut self.positions {
+            p[2] = p[2].max(z);
+        }
+    }
+
     pub fn bounds(&self) -> Option<Aabb> {
         let mut it = (0..self.positions.len() as u32).map(|i| self.vertex(i));
         let first = it.next()?;

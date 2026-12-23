@@ -138,10 +138,22 @@ claude mcp add v3dprinter -- /path/to/target/release/v3d mcp --out-dir ~/v3d-out
 | `v3d_measure` | cross-section area and loops at a height, and ray probes returning hit distances and wall thicknesses |
 | `v3d_reference` | the language reference |
 
-The server offers protocol versions 2025-06-18, 2025-03-26 and 2024-11-05 and echoes the one the
-client asks for. These versions come from the author's knowledge of the specification; the
-current specification page could not be read while building this, so check the constant in
-`crates/v3d-cli/src/mcp.rs` against it.
+Protocol versions, checked against the official specification repository:
+
+| Version | How a session works | Tested |
+|---|---|---|
+| 2026-07-28 | Stateless: no `initialize`. Each request carries `io.modelcontextprotocol/protocolVersion` and `clientCapabilities` in `_meta`. `server/discover`, `tools/list` and `tools/call` are served; results carry `resultType`, and `server/discover` and `tools/list` carry `ttlMs` and `cacheScope`. A wrong version gets error -32022 with the supported list. | stdio integration test |
+| 2025-11-25 | `initialize` handshake. Input errors come back as tool results with `isError`; `serverInfo` has a description. | stdio integration test |
+| 2025-06-18 | `initialize` handshake | stdio integration test (full tool session) |
+| 2025-03-26, 2024-11-05 | `initialize` handshake | stdio integration test (handshake and one tool call) |
+
+Both eras can talk to the same process: a request with the version in `_meta` is served
+statelessly, an `initialize` request opens a handshake session. The server declares only the
+`tools` capability; it does not use sampling, elicitation, tasks or subscriptions, and it has no
+HTTP transport. The tool list is fixed and returned in a fixed order. A tool that does not exist
+is a protocol error (-32602); bad arguments and bad part source are tool results with `isError`.
+The tests speak the protocol directly; no specific MCP client has been tested against the
+2026-07-28 revision.
 
 ### Browser editor
 
@@ -226,14 +238,14 @@ stdio and the kingen script are driven end to end.
   rounds convex edges and also grows the part by `r`. Start smaller.
 - **No smoothing or simplification.** The mesh is the contoured surface, typically hundreds of
   thousands of triangles for a detailed part. Normals are per face in the viewer.
-- **Parts end at the build plate.** The finished part is cut at z = 0; the meshed minimum can sit a
-  few hundredths of a millimetre below, within a cell.
+- **Parts end at the build plate.** The finished part is cut at z = 0 and the mesh vertices that the
+  mesher placed below it are moved up onto the plane, so the bottom is exactly z = 0.
 - **Smooth blends are bounds, not exact distances.** The renderer and the mesher allow for it, but a
   very aggressive blend can render with small artefacts.
 - **Sealed cavities are allowed.** `shell` makes a closed void; the tools warn about it, and you cut
   an opening if you need one.
 - **The browser preview is coarser than the export,** and its statistics come from the preview mesh.
-- **Protocol version.** See the note under the MCP section.
+- **MCP transport.** Stdio only; the server uses none of the optional protocol features beyond tools.
 
 ## Layout
 
