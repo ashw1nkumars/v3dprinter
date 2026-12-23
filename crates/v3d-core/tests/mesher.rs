@@ -180,3 +180,89 @@ fn rotated_and_offset_parts_stay_valid() {
         assert_valid(&mesh(&s, Some(0.5)));
     }
 }
+
+fn block(w: f64, d: f64, h: f64, x: f64, y: f64, z: f64) -> Sdf {
+    Sdf::cuboid(w, d, h, 0.0).translate(vec3(x, y, z + h / 2.0))
+}
+
+struct Measured {
+    surface_area_mm2: f64,
+    volume_mm3: f64,
+}
+
+fn measured(m: &v3d_core::Mesh) -> Measured {
+    let area = (0..m.triangles.len())
+        .map(|t| {
+            let [a, b, c] = m.triangle_points(t);
+            (b - a).cross(c - a).length() / 2.0
+        })
+        .sum();
+    Measured {
+        surface_area_mm2: area,
+        volume_mm3: m.signed_volume(),
+    }
+}
+
+fn stats_of(s: &Sdf) -> (v3d_core::Validation, Measured) {
+    let m = mesh(s, None);
+    (assert_valid(&m), measured(&m))
+}
+
+#[test]
+fn boxes_sharing_a_face_fuse_into_one_shell() {
+    let s = block(20.0, 20.0, 10.0, 0.0, 0.0, 0.0).union(&block(20.0, 20.0, 10.0, 20.0, 0.0, 0.0));
+    let (v, st) = stats_of(&s);
+    assert_eq!((v.shells, v.merged_defects, v.euler), (1, 0, 2));
+    assert!(
+        (st.surface_area_mm2 - 2800.0).abs() / 2800.0 < 0.01,
+        "area {}",
+        st.surface_area_mm2
+    );
+    assert!((st.volume_mm3 - 8000.0).abs() < 8.0);
+}
+
+#[test]
+fn flush_cuts_leave_no_zero_thickness_skin() {
+    let s =
+        block(20.0, 20.0, 10.0, 0.0, 0.0, 0.0).difference(&block(10.0, 20.0, 10.0, 5.0, 0.0, 0.0));
+    let (v, st) = stats_of(&s);
+    assert_eq!((v.shells, v.merged_defects), (1, 0));
+    assert!(
+        (st.volume_mm3 - 2000.0).abs() < 4.0,
+        "volume {}",
+        st.volume_mm3
+    );
+    assert!(
+        (st.surface_area_mm2 - 1000.0).abs() / 1000.0 < 0.01,
+        "area {}",
+        st.surface_area_mm2
+    );
+}
+
+#[test]
+fn boxes_touching_along_an_edge_are_valid_or_reported() {
+    let a = block(20.0, 20.0, 10.0, 0.0, 0.0, 0.0);
+    let b = block(20.0, 20.0, 10.0, 20.0, 0.0, 0.0);
+    let top = block(10.0, 10.0, 10.0, 15.0, 15.0, 10.0);
+    let s = a.union(&b).union(&top);
+    let m = mesh(&s, None);
+    let v = m.validate();
+    // either the contact is represented cleanly (every defect-free shell) or it is reported
+    assert!(v.is_valid() || !v.problems().is_empty());
+    assert!(v.is_valid(), "{:?}", v.problems());
+    let st = measured(&m);
+    assert!(
+        (st.surface_area_mm2 - 3400.0).abs() / 3400.0 < 0.01,
+        "area {}",
+        st.surface_area_mm2
+    );
+    assert!((st.volume_mm3 - 9000.0).abs() < 9.0);
+}
+
+#[test]
+fn hollow_parts_report_their_cavity_as_a_warning() {
+    let hollow = Sdf::sphere(10.0).shell(2.0);
+    let v = assert_valid(&mesh(&hollow, None));
+    assert_eq!((v.shells, v.sealed_cavities), (2, 1));
+    assert!(!v.warnings().is_empty());
+}
