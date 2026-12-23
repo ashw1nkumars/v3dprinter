@@ -1,6 +1,6 @@
 # Knurled knob: a cylinder with a ring of grooves, a pointer notch and a D-shaft bore
 let body   = cylinder(d=30, h=16) |> round(1)
-let groove = cylinder(d=2.4, h=20) |> at(x=15)
+let groove = cylinder(d=2.4, h=20) |> at(x=16)
 let notch  = box(8, 1.6, 4) |> at(x=11, z=14)
 let shaft  = cylinder(d=6, h=12) - box(10, 3, 12) |> at(x=0, y=-4.2)
 

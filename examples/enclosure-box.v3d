@@ -1,0 +1,6 @@
+# Enclosure: an open box with 2 mm walls and a lid with a locating lip, side by side
+let body = box(60, 40, 25, r=3) |> shell(2)
+let tray = body - box(80, 60, 10) |> at(z=21)
+let lid  = box(60, 40, 2.4, r=1.2) + box(55.6, 35.6, 2.4) |> at(z=2.4)
+
+tray + (lid |> at(y=50))

@@ -1,0 +1,6 @@
+# Mug: a cup with a thick base and a torus handle
+let outer  = cylinder(d=76, h=90)
+let cavity = cylinder(d=68, h=100) |> at(z=5)
+let handle = torus(major=22, minor=5) |> rotate(x=90) |> at(x=38, z=48)
+
+outer + handle - cavity

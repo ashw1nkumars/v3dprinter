@@ -1,0 +1,8 @@
+# Sprocket: 20 teeth, a bore with a keyway and five lightening holes
+let body  = cylinder(d=50, h=6)
+let teeth = box(6, 5, 6) |> at(x=25) |> polar(20)
+let bore  = cylinder(d=10, h=20)
+let key   = box(3, 12, 20)
+let holes = cylinder(d=8, h=20) |> at(x=16) |> polar(5)
+
+body + teeth - bore - key - holes

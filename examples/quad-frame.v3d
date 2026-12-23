@@ -1,0 +1,9 @@
+# Quadcopter frame: a centre plate, four arms and motor mounts with a 16 mm hole pattern
+let plate = box(50, 50, 4, r=2) |> rotate(z=45)
+let arms  = box(110, 14, 4, r=1.5) |> at(x=55) |> rotate(z=45) |> polar(4)
+let mount = cylinder(d=28, h=4) |> at(x=110) |> rotate(z=45) |> polar(4)
+let motor_holes = cylinder(d=3, h=10) |> grid(nx=2, ny=2, dx=16, dy=16) |> at(x=110) |> rotate(z=45) |> polar(4)
+let motor_bore  = cylinder(d=8, h=10) |> at(x=110) |> rotate(z=45) |> polar(4)
+let stack_holes = cylinder(d=3.2, h=10) |> grid(nx=2, ny=2, dx=30.5, dy=30.5)
+
+plate + arms + mount - motor_holes - motor_bore - stack_holes

@@ -1,0 +1,7 @@
+# Phone stand: a base, a back rest leaning 15 degrees and a front lip
+let base = box(70, 80, 4, r=1.5)
+let back = box(60, 6, 70, r=1) |> rotate(x=15) |> at(y=-26)
+let lip  = box(60, 6, 14, r=1) |> at(y=30)
+let slot = box(14, 20, 20) |> at(y=-26)
+
+base + back + lip - slot
