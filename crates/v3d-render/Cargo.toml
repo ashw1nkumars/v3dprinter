@@ -7,5 +7,5 @@ authors.workspace = true
 description = "CPU preview renderer for v3dprinter"
 
 [dependencies]
-v3d-core = { path = "../v3d-core" }
+v3d-core = { path = "../v3d-core", default-features = false }
 png = "0.18"
