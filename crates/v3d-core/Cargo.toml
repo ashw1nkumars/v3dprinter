@@ -6,4 +6,9 @@ license.workspace = true
 authors.workspace = true
 description = "Signed distance fields, meshing, measurement and export for v3dprinter"
 
+[features]
+default = ["parallel"]
+parallel = ["dep:rayon"]
+
 [dependencies]
+rayon = { version = "1.12", optional = true }
