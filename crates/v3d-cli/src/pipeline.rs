@@ -9,6 +9,8 @@ pub struct Built {
     pub mesh: Mesh,
     pub validation: Validation,
     pub stats: MeshStats,
+    /// Wall-clock time of the meshing step.
+    pub mesh_ms: f64,
 }
 
 pub enum BuildError {
@@ -20,6 +22,7 @@ pub enum BuildError {
 pub fn build(src: &str, cell: Option<f64>, density: f64) -> Result<Built, BuildError> {
     let program = v3d_lang::compile(src).map_err(BuildError::Diagnostics)?;
     let sdf = program.sdf;
+    let started = std::time::Instant::now();
     let mesh = mesh_sdf(
         &sdf,
         &MeshOptions {
@@ -28,6 +31,7 @@ pub fn build(src: &str, cell: Option<f64>, density: f64) -> Result<Built, BuildE
         },
     )
     .map_err(|e| BuildError::Mesh(e.to_string()))?;
+    let mesh_ms = started.elapsed().as_secs_f64() * 1000.0;
     let validation = mesh.validate();
     let stats =
         mesh_stats(&mesh, density).ok_or_else(|| BuildError::Mesh("the mesh is empty".into()))?;
@@ -36,6 +40,7 @@ pub fn build(src: &str, cell: Option<f64>, density: f64) -> Result<Built, BuildE
         mesh,
         validation,
         stats,
+        mesh_ms,
     })
 }
 
@@ -62,6 +67,7 @@ pub fn stats_json(b: &Built, density: f64) -> Value {
         "vertices": s.vertices,
         "watertight": b.validation.is_valid(),
         "euler_characteristic": b.validation.euler,
+        "mesh_ms": round(b.mesh_ms),
         "problems": b.validation.problems(),
         "shells": b.validation.shells,
         "sealed_cavities": b.validation.sealed_cavities,
