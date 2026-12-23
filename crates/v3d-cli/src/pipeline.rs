@@ -63,6 +63,9 @@ pub fn stats_json(b: &Built, density: f64) -> Value {
         "watertight": b.validation.is_valid(),
         "euler_characteristic": b.validation.euler,
         "problems": b.validation.problems(),
+        "shells": b.validation.shells,
+        "sealed_cavities": b.validation.sealed_cavities,
+        "warnings": b.validation.warnings(),
     })
 }
 
@@ -84,8 +87,12 @@ pub fn stats_text(b: &Built, density: f64) -> String {
         s.triangles,
         if b.validation.is_valid() { "yes" } else { "no" },
     );
+    out.push_str(&format!("shells         {}\n", b.validation.shells));
     for p in b.validation.problems() {
         out.push_str(&format!("problem        {p}\n"));
+    }
+    for w in b.validation.warnings() {
+        out.push_str(&format!("warning        {w}\n"));
     }
     out
 }
@@ -152,6 +159,27 @@ mod tests {
         assert_eq!(j["euler_characteristic"], 2);
         assert!((j["volume_mm3"].as_f64().unwrap() - 6000.0).abs() < 10.0);
         assert!(stats_text(&b, DEFAULT_DENSITY).contains("watertight     yes"));
+    }
+
+    #[test]
+    fn hollow_parts_and_separate_bodies_are_counted() {
+        let hollow = build("sphere(r=10) |> shell(2)", None, DEFAULT_DENSITY)
+            .ok()
+            .unwrap();
+        let j = stats_json(&hollow, DEFAULT_DENSITY);
+        assert_eq!(
+            (j["shells"].as_u64(), j["sealed_cavities"].as_u64()),
+            (Some(2), Some(1))
+        );
+        assert!(j["warnings"][0]
+            .as_str()
+            .unwrap()
+            .contains("sealed internal cavities"));
+        assert!(stats_text(&hollow, DEFAULT_DENSITY).contains("warning"));
+        let two = build("box(5) + (box(5) |> at(20))", None, DEFAULT_DENSITY)
+            .ok()
+            .unwrap();
+        assert_eq!(stats_json(&two, DEFAULT_DENSITY)["shells"], 2);
     }
 
     #[test]
