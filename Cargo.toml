@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/v3d-core", "crates/v3d-lang", "crates/v3d-render", "crates/v3d-cli"]
+members = ["crates/v3d-core", "crates/v3d-lang", "crates/v3d-render", "crates/v3d-cli", "crates/v3d-wasm"]
 
 [workspace.package]
 version = "0.1.0"

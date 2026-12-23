@@ -376,6 +376,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "v3d-wasm"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "v3d-core",
+ "v3d-lang",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "wasm-bindgen"
 version = "0.2.130"
 source = "registry+https://github.com/rust-lang/crates.io-index"
