@@ -179,6 +179,21 @@ impl Aabb {
             && p.z >= self.min.z
             && p.z <= self.max.z
     }
+    pub fn intersection(&self, o: &Aabb) -> Option<Aabb> {
+        let min = self.min.max(o.min);
+        let max = self.max.min(o.max);
+        (min.x <= max.x && min.y <= max.y && min.z <= max.z).then(|| Aabb::new(min, max))
+    }
+    /// Euclidean distance from a point to the box (zero inside).
+    pub fn distance_to_point(&self, p: Vec3) -> f64 {
+        let d = (self.min - p).max(p - self.max).max(Vec3::ZERO);
+        d.length()
+    }
+    /// Euclidean distance between two boxes (zero when they touch or overlap).
+    pub fn distance_to_aabb(&self, o: &Aabb) -> f64 {
+        let d = (self.min - o.max).max(o.min - self.max).max(Vec3::ZERO);
+        d.length()
+    }
     pub fn corners(&self) -> [Vec3; 8] {
         let (a, b) = (self.min, self.max);
         [
@@ -252,6 +267,25 @@ mod tests {
         for c in b.corners() {
             assert!(t.contains(m.apply(c)));
         }
+    }
+
+    #[test]
+    fn aabb_distances() {
+        let a = Aabb::new(Vec3::ZERO, Vec3::splat(1.0));
+        assert_eq!(a.distance_to_point(vec3(0.5, 0.5, 0.5)), 0.0);
+        assert!((a.distance_to_point(vec3(4.0, 5.0, 0.5)) - 5.0).abs() < 1e-12);
+        let b = a.translated(vec3(4.0, 5.0, 0.0));
+        assert!((a.distance_to_aabb(&b) - 5.0).abs() < 1e-12);
+        assert_eq!(a.distance_to_aabb(&a.translated(Vec3::splat(0.5))), 0.0);
+    }
+
+    #[test]
+    fn aabb_intersection() {
+        let a = Aabb::new(Vec3::ZERO, Vec3::splat(2.0));
+        let b = a.translated(Vec3::splat(1.0));
+        let i = a.intersection(&b).unwrap();
+        assert_eq!((i.min, i.max), (Vec3::splat(1.0), Vec3::splat(2.0)));
+        assert!(a.intersection(&a.translated(Vec3::splat(5.0))).is_none());
     }
 
     #[test]
