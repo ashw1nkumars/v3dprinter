@@ -91,10 +91,6 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 [[package]]
 name = "v3d-cli"
 version = "0.1.0"
-dependencies = [
- "v3d-core",
- "v3d-lang",
-]
 
 [[package]]
 name = "v3d-core"
@@ -103,9 +99,6 @@ version = "0.1.0"
 [[package]]
 name = "v3d-lang"
 version = "0.1.0"
-dependencies = [
- "v3d-core",
-]
 
 [[package]]
 name = "v3d-render"

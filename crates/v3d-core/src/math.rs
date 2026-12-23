@@ -236,10 +236,10 @@ mod tests {
     fn rotation_is_orthonormal() {
         let m = Mat3::from_euler_deg(31.0, -47.0, 123.0);
         let p = m * m.transpose();
-        for i in 0..3 {
-            for j in 0..3 {
+        for (i, row) in p.0.iter().enumerate() {
+            for (j, v) in row.iter().enumerate() {
                 let want = if i == j { 1.0 } else { 0.0 };
-                assert!((p.0[i][j] - want).abs() < 1e-12);
+                assert!((v - want).abs() < 1e-12);
             }
         }
     }

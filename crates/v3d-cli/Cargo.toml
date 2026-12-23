@@ -11,5 +11,3 @@ name = "v3d"
 path = "src/main.rs"
 
 [dependencies]
-v3d-core = { path = "../v3d-core" }
-v3d-lang = { path = "../v3d-lang" }
