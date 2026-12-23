@@ -1,0 +1,16 @@
+[package]
+name = "v3d-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "WebAssembly bindings for the v3dprinter browser editor"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+v3d-core = { path = "../v3d-core", default-features = false }
+v3d-lang = { path = "../v3d-lang" }
+wasm-bindgen = "=0.2.130"
+serde_json = "1"
