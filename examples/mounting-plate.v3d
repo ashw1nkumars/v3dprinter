@@ -1,0 +1,8 @@
+# 60 x 40 mounting plate with four holes and a boss
+let plate = box(60, 40, 5, r=2)
+let hole  = cylinder(d=3.4, h=20)
+let boss  = cylinder(d=12, h=12)
+
+plate + boss
+  - hole |> grid(nx=2, ny=2, dx=50, dy=30)
+  - cylinder(d=6, h=30)

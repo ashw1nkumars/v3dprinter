@@ -1,0 +1,9 @@
+# Flanged bushing: a tube with a wide flange and a chamfered bore
+let tube   = cylinder(d=16, h=18)
+let flange = cylinder(d=28, h=3)
+let bore   = cylinder(d=10, h=30)
+let chamfer = cone(r1=7, r2=5, h=2) |> at(z=0)
+
+union(tube, flange, r=1)
+  - bore
+  - chamfer
