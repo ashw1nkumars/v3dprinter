@@ -7,3 +7,4 @@ authors.workspace = true
 description = "The v3d part description language"
 
 [dependencies]
+v3d-core = { path = "../v3d-core", default-features = false }
