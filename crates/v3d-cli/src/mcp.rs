@@ -9,9 +9,34 @@ use std::path::{Path, PathBuf};
 use v3d_core::{cross_section, export, ray_hits, vec3, Format, Vec3};
 use v3d_render::{render_preview, RenderOptions};
 
-/// Protocol versions this server can speak, newest first. The client's version is echoed when
-/// it is on the list, otherwise the newest is offered.
-const SUPPORTED_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
+/// Protocol versions this server can speak, newest first.
+const SUPPORTED_VERSIONS: [&str; 5] = [
+    "2026-07-28",
+    "2025-11-25",
+    "2025-06-18",
+    "2025-03-26",
+    "2024-11-05",
+];
+
+/// The stateless revision: no handshake, version and capabilities travel in every request's
+/// `_meta`. Every older version in the list negotiates through `initialize` instead.
+const STATELESS_VERSION: &str = "2026-07-28";
+
+/// First revision whose `Implementation` may carry a `description`.
+const DESCRIPTION_SINCE: &str = "2025-11-25";
+
+const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
+const META_SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
+
+/// Error codes the 2026-07-28 revision reserves.
+const UNSUPPORTED_PROTOCOL_VERSION: i32 = -32022;
+
+/// The tool list is fixed for the life of the binary, so clients may cache it for an hour.
+const TTL_MS: u64 = 3_600_000;
+
+const INSTRUCTIONS: &str = "Describe a part in the v3d language (call v3d_reference first), check it with v3d_eval, verify dimensions with v3d_measure, then write it with v3d_export. Units are millimetres, Z is up, parts sit on the plate at z = 0.";
+const DESCRIPTION: &str = "Declarative 3D modeling for agents: signed distance fields meshed into printable, watertight STL, 3MF and GLB.";
 
 pub struct Server {
     out_dir: PathBuf,
@@ -34,17 +59,66 @@ impl Server {
         };
         let params = msg.get("params").cloned().unwrap_or(Value::Null);
         let id = id?;
-        let result = match method {
-            "initialize" => Ok(self.initialize(&params)),
+        let meta = params.get("_meta");
+        let stateless =
+            method == "server/discover" || meta.is_some_and(|m| m.get(META_VERSION).is_some());
+        let outcome = if stateless {
+            self.stateless(method, &params)
+        } else {
+            self.legacy(method, &params)
+        };
+        Some(match outcome {
+            Ok(r) => json!({"jsonrpc": "2.0", "id": id, "result": r}).to_string(),
+            Err(e) => error_data(id, e.code, &e.message, e.data),
+        })
+    }
+
+    /// Sessions that opened with `initialize` (2025-11-25 and older).
+    fn legacy(&self, method: &str, params: &Value) -> Result<Value, RpcError> {
+        match method {
+            "initialize" => Ok(self.initialize(params)),
             "ping" => Ok(json!({})),
             "tools/list" => Ok(json!({"tools": tools()})),
-            "tools/call" => Ok(self.call(&params)),
-            _ => Err(()),
+            "tools/call" => self.call(params),
+            _ => Err(RpcError::new(-32601, format!("method not found: {method}"))),
+        }
+    }
+
+    /// Requests that carry their own version and capabilities (2026-07-28).
+    fn stateless(&self, method: &str, params: &Value) -> Result<Value, RpcError> {
+        let meta = params.get("_meta").unwrap_or(&Value::Null);
+        let Some(version) = meta.get(META_VERSION).and_then(Value::as_str) else {
+            return Err(RpcError::new(
+                -32602,
+                format!("`_meta.{META_VERSION}` is required"),
+            ));
         };
-        Some(match result {
-            Ok(r) => json!({"jsonrpc": "2.0", "id": id, "result": r}).to_string(),
-            Err(()) => error(id, -32601, &format!("method not found: {method}")),
-        })
+        if !meta.get(META_CAPABILITIES).is_some_and(Value::is_object) {
+            return Err(RpcError::new(
+                -32602,
+                format!("`_meta.{META_CAPABILITIES}` is required and must be an object"),
+            ));
+        }
+        if version != STATELESS_VERSION {
+            let mut e = RpcError::new(UNSUPPORTED_PROTOCOL_VERSION, "Unsupported protocol version");
+            e.data = Some(json!({"supported": [STATELESS_VERSION], "requested": version}));
+            return Err(e);
+        }
+        let mut result = match method {
+            "server/discover" => json!({
+                "supportedVersions": [STATELESS_VERSION],
+                "capabilities": capabilities(),
+                "instructions": INSTRUCTIONS,
+                "ttlMs": TTL_MS,
+                "cacheScope": "public",
+            }),
+            "tools/list" => json!({"tools": tools(), "ttlMs": TTL_MS, "cacheScope": "public"}),
+            "tools/call" => self.call(params)?,
+            _ => return Err(RpcError::new(-32601, format!("method not found: {method}"))),
+        };
+        result["resultType"] = json!("complete");
+        result["_meta"] = json!({META_SERVER_INFO: server_info(true)});
+        Ok(result)
     }
 
     fn initialize(&self, params: &Value) -> Value {
@@ -52,35 +126,45 @@ impl Server {
             .get("protocolVersion")
             .and_then(Value::as_str)
             .unwrap_or("");
-        let version = SUPPORTED_VERSIONS
+        // A client asking for the stateless revision here is offered the newest handshake one.
+        let mut handshake = SUPPORTED_VERSIONS
             .iter()
+            .filter(|v| **v != STATELESS_VERSION);
+        let version = handshake
+            .clone()
             .find(|v| **v == asked)
-            .unwrap_or(&SUPPORTED_VERSIONS[0]);
+            .or_else(|| handshake.next())
+            .expect("a handshake version exists");
         json!({
             "protocolVersion": version,
-            "capabilities": {"tools": {"listChanged": false}},
-            "serverInfo": {"name": "v3dprinter", "version": env!("CARGO_PKG_VERSION")},
-            "instructions": "Describe a part in the v3d language (call v3d_reference first), check it with v3d_eval, verify dimensions with v3d_measure, then write it with v3d_export. Units are millimetres, Z is up, parts sit on the plate at z = 0."
+            "capabilities": capabilities(),
+            "serverInfo": server_info(*version >= DESCRIPTION_SINCE),
+            "instructions": INSTRUCTIONS
         })
     }
 
-    fn call(&self, params: &Value) -> Value {
-        let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-        let args = params
-            .get("arguments")
-            .cloned()
-            .unwrap_or_else(|| json!({}));
+    fn call(&self, params: &Value) -> Result<Value, RpcError> {
+        let Some(name) = params.get("name").and_then(Value::as_str) else {
+            return Err(RpcError::new(-32602, "`name` (the tool name) is required"));
+        };
+        let args = match params.get("arguments") {
+            None | Some(Value::Null) => json!({}),
+            Some(a) if a.is_object() => a.clone(),
+            Some(_) => return Err(RpcError::new(-32602, "`arguments` must be an object")),
+        };
+        // Bad input is reported inside the result so the model can fix it; only a tool that
+        // does not exist is a protocol error.
         let r = match name {
             "v3d_eval" => self.eval(&args),
             "v3d_export" => self.export(&args),
             "v3d_measure" => self.measure(&args),
             "v3d_reference" => Ok(vec![text(&v3d_lang::reference_markdown())]),
-            _ => Err(format!("unknown tool `{name}`")),
+            _ => return Err(RpcError::new(-32602, format!("unknown tool `{name}`"))),
         };
-        match r {
+        Ok(match r {
             Ok(content) => json!({"content": content, "isError": false}),
             Err(msg) => json!({"content": [text(&msg)], "isError": true}),
-        }
+        })
     }
 
     fn eval(&self, args: &Value) -> Result<Vec<Value>, String> {
@@ -286,8 +370,44 @@ fn text(s: &str) -> Value {
     json!({"type": "text", "text": s})
 }
 
+struct RpcError {
+    code: i32,
+    message: String,
+    data: Option<Value>,
+}
+
+impl RpcError {
+    fn new(code: i32, message: impl Into<String>) -> RpcError {
+        RpcError {
+            code,
+            message: message.into(),
+            data: None,
+        }
+    }
+}
+
 fn error(id: Value, code: i32, message: &str) -> String {
-    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}).to_string()
+    error_data(id, code, message, None)
+}
+
+fn error_data(id: Value, code: i32, message: &str, data: Option<Value>) -> String {
+    let mut e = json!({"code": code, "message": message});
+    if let Some(d) = data {
+        e["data"] = d;
+    }
+    json!({"jsonrpc": "2.0", "id": id, "error": e}).to_string()
+}
+
+fn capabilities() -> Value {
+    json!({"tools": {"listChanged": false}})
+}
+
+fn server_info(with_description: bool) -> Value {
+    let mut info = json!({"name": "v3dprinter", "version": env!("CARGO_PKG_VERSION")});
+    if with_description {
+        info["description"] = json!(DESCRIPTION);
+    }
+    info
 }
 
 pub fn base64(bytes: &[u8]) -> String {
@@ -320,11 +440,15 @@ fn tools() -> Value {
     json!([
         {
             "name": "v3d_eval",
+            "title": "Evaluate a part",
+            "annotations": {"readOnlyHint": true},
             "description": "Compile a part. Returns diagnostics with line and column, or statistics (bounding box, volume, mass, triangles, watertight) and a four-view preview image.",
             "inputSchema": {"type": "object", "properties": {"source": source, "resolution": resolution}, "required": ["source"]}
         },
         {
             "name": "v3d_export",
+            "title": "Export a part to a file",
+            "annotations": {"readOnlyHint": false, "destructiveHint": false},
             "description": "Write the part as STL, 3MF or GLB into the server's output directory. The mesh is refused unless it is a closed 2-manifold.",
             "inputSchema": {"type": "object", "properties": {
                 "source": source,
@@ -335,6 +459,8 @@ fn tools() -> Value {
         },
         {
             "name": "v3d_measure",
+            "title": "Measure a part",
+            "annotations": {"readOnlyHint": true},
             "description": "Check dimensions: planar cross-sections (area and loops at height z) and ray probes (hit distances and wall thicknesses along a ray).",
             "inputSchema": {"type": "object", "properties": {
                 "source": source,
@@ -350,8 +476,10 @@ fn tools() -> Value {
         },
         {
             "name": "v3d_reference",
+            "title": "Language reference",
+            "annotations": {"readOnlyHint": true},
             "description": "The v3d language reference: syntax, conventions and every builtin with arguments and an example.",
-            "inputSchema": {"type": "object", "properties": {}}
+            "inputSchema": {"type": "object", "additionalProperties": false}
         }
     ])
 }
@@ -438,9 +566,31 @@ mod tests {
             serde_json::from_str(&s.handle(&m.to_string()).unwrap()).unwrap()
         };
         assert_eq!(ask("2025-03-26")["result"]["protocolVersion"], "2025-03-26");
-        assert_eq!(
-            ask("1999-01-01")["result"]["protocolVersion"],
-            SUPPORTED_VERSIONS[0]
-        );
+        assert_eq!(ask("2025-11-25")["result"]["protocolVersion"], "2025-11-25");
+        for odd in ["1999-01-01", STATELESS_VERSION] {
+            assert_eq!(ask(odd)["result"]["protocolVersion"], "2025-11-25", "{odd}");
+        }
+    }
+
+    #[test]
+    fn every_listed_version_is_newest_first_and_unique() {
+        let mut sorted = SUPPORTED_VERSIONS.to_vec();
+        sorted.sort_unstable_by(|a, b| b.cmp(a));
+        assert_eq!(sorted, SUPPORTED_VERSIONS);
+        sorted.dedup();
+        assert_eq!(sorted.len(), SUPPORTED_VERSIONS.len());
+    }
+
+    #[test]
+    fn tool_names_follow_the_naming_guidance_and_order_is_stable() {
+        let a = tools();
+        assert_eq!(a, tools());
+        for t in a.as_array().unwrap() {
+            let n = t["name"].as_str().unwrap();
+            assert!((1..=128).contains(&n.len()));
+            assert!(n
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c)));
+        }
     }
 }
