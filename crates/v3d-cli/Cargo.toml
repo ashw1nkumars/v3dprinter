@@ -1,0 +1,13 @@
+[package]
+name = "v3d-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "The v3d command line tool"
+
+[[bin]]
+name = "v3d"
+path = "src/main.rs"
+
+[dependencies]

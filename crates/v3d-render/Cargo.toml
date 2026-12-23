@@ -1,0 +1,11 @@
+[package]
+name = "v3d-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "CPU preview renderer for v3dprinter"
+
+[dependencies]
+v3d-core = { path = "../v3d-core" }
+png = "0.18"

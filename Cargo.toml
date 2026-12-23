@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/v3d-core", "crates/v3d-lang", "crates/v3d-render", "crates/v3d-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Ashwin Kumar"]
+repository = "https://github.com/ashw1nkumars/v3dprinter"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
