@@ -67,3 +67,23 @@ fn single_body_examples_have_one_shell_and_no_hidden_cavity() {
         assert_eq!((v.shells, v.sealed_cavities), (expected, 0), "{name}");
     }
 }
+
+#[test]
+fn built_examples_rest_exactly_on_the_plate_without_degenerate_triangles() {
+    for (name, src) in examples() {
+        let built = match v3d_cli::pipeline::build(&src, None, v3d_core::PLA_DENSITY) {
+            Ok(b) => b,
+            Err(_) => panic!("{name}: build failed"),
+        };
+        assert_eq!(built.mesh.bounds().unwrap().min.z, 0.0, "{name}");
+        assert!(built.validation.is_valid(), "{name}");
+        assert_eq!(built.validation.merged_defects, 0, "{name}");
+        for t in 0..built.mesh.triangles.len() {
+            let [a, b, c] = built.mesh.triangle_points(t);
+            assert!(
+                (b - a).cross(c - a).length() > 1e-9,
+                "{name}: triangle {t} has no area"
+            );
+        }
+    }
+}

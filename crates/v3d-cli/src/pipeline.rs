@@ -23,7 +23,7 @@ pub fn build(src: &str, cell: Option<f64>, density: f64) -> Result<Built, BuildE
     let program = v3d_lang::compile(src).map_err(BuildError::Diagnostics)?;
     let sdf = program.sdf;
     let started = std::time::Instant::now();
-    let mesh = mesh_sdf(
+    let mut mesh = mesh_sdf(
         &sdf,
         &MeshOptions {
             cell_size: cell,
@@ -31,6 +31,8 @@ pub fn build(src: &str, cell: Option<f64>, density: f64) -> Result<Built, BuildE
         },
     )
     .map_err(|e| BuildError::Mesh(e.to_string()))?;
+    // The language cuts every part at the plate, so the bottom is exactly z = 0.
+    mesh.clamp_min_z(0.0);
     let mesh_ms = started.elapsed().as_secs_f64() * 1000.0;
     let validation = mesh.validate();
     let stats =

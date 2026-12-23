@@ -238,8 +238,8 @@ stdio and the kingen script are driven end to end.
   rounds convex edges and also grows the part by `r`. Start smaller.
 - **No smoothing or simplification.** The mesh is the contoured surface, typically hundreds of
   thousands of triangles for a detailed part. Normals are per face in the viewer.
-- **Parts end at the build plate.** The finished part is cut at z = 0; the meshed minimum can sit a
-  few hundredths of a millimetre below, within a cell.
+- **Parts end at the build plate.** The finished part is cut at z = 0 and the mesh vertices that the
+  mesher placed below it are moved up onto the plane, so the bottom is exactly z = 0.
 - **Smooth blends are bounds, not exact distances.** The renderer and the mesher allow for it, but a
   very aggressive blend can render with small artefacts.
 - **Sealed cavities are allowed.** `shell` makes a closed void; the tools warn about it, and you cut

@@ -60,7 +60,9 @@ fn mesh_part(sdf: &Sdf, cells: f64) -> Result<Mesh, String> {
         cell_size: (cells > 0.0).then(|| sdf.bounds().size().max_elem() / cells),
         ..MeshOptions::default()
     };
-    mesh_sdf(sdf, &opts).map_err(|e| e.to_string())
+    let mut mesh = mesh_sdf(sdf, &opts).map_err(|e| e.to_string())?;
+    mesh.clamp_min_z(0.0);
+    Ok(mesh)
 }
 
 /// Mesh the compiled part with `cells` cells along its longest side (0 for the default of
