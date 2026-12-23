@@ -1,12 +1,12 @@
 /// Byte range in the source plus the 1-based line and column of both ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span {
-    pub start: usize,
-    pub end: usize,
-    pub line: usize,
-    pub col: usize,
-    pub end_line: usize,
-    pub end_col: usize,
+    pub start: u32,
+    pub end: u32,
+    pub line: u32,
+    pub col: u32,
+    pub end_line: u32,
+    pub end_col: u32,
 }
 
 impl Span {
@@ -15,8 +15,8 @@ impl Span {
         let (line, col) = line_col(src, start);
         let (end_line, end_col) = line_col(src, end);
         Span {
-            start,
-            end,
+            start: start as u32,
+            end: end as u32,
             line,
             col,
             end_line,
@@ -25,12 +25,15 @@ impl Span {
     }
 }
 
-fn line_col(src: &str, offset: usize) -> (usize, usize) {
-    let offset = offset.min(src.len());
+fn line_col(src: &str, offset: usize) -> (u32, u32) {
+    let mut offset = offset.min(src.len());
+    while !src.is_char_boundary(offset) {
+        offset -= 1;
+    }
     let before = &src[..offset];
     let line = before.matches('\n').count() + 1;
     let col = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
-    (line, col)
+    (line as u32, col as u32)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

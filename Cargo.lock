@@ -357,6 +357,9 @@ dependencies = [
 [[package]]
 name = "v3d-lang"
 version = "0.1.0"
+dependencies = [
+ "v3d-core",
+]
 
 [[package]]
 name = "v3d-render"
