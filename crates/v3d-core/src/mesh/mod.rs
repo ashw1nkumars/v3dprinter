@@ -58,7 +58,7 @@ const DEFAULT_CELLS: f64 = 160.0;
 /// checks that the first grid alone suffices); the shifts are a safety net that samples the
 /// field at different places should a degenerate configuration slip through.
 const SHIFTS: [[f64; 3]; 4] = [
-    [0.0, 0.0, 0.0],
+    [0.0137, 0.0219, 0.0311],
     [0.31, 0.17, 0.43],
     [0.62, 0.46, 0.21],
     [0.13, 0.77, 0.58],
