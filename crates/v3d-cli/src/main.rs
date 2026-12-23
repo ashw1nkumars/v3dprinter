@@ -1,16 +1,10 @@
+use std::io::Write;
 use std::process::ExitCode;
 
-const USAGE: &str = "v3d - a 3D modeling engine for coding agents\n\nusage: v3d <command>\n\ncommands will land with the language and mesher; run `v3d --version` for now";
-
 fn main() -> ExitCode {
-    match std::env::args().nth(1).as_deref() {
-        Some("--version") | Some("-V") => {
-            println!("v3d {}", env!("CARGO_PKG_VERSION"));
-            ExitCode::SUCCESS
-        }
-        _ => {
-            eprintln!("{USAGE}");
-            ExitCode::from(2)
-        }
-    }
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let out = v3d_cli::run(&argv);
+    let _ = std::io::stdout().write_all(out.stdout.as_bytes());
+    let _ = std::io::stderr().write_all(out.stderr.as_bytes());
+    ExitCode::from(out.code as u8)
 }

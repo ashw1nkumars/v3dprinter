@@ -6,8 +6,16 @@ license.workspace = true
 authors.workspace = true
 description = "The v3d command line tool"
 
+[lib]
+name = "v3d_cli"
+path = "src/lib.rs"
+
 [[bin]]
 name = "v3d"
 path = "src/main.rs"
 
 [dependencies]
+v3d-core = { path = "../v3d-core" }
+v3d-lang = { path = "../v3d-lang" }
+v3d-render = { path = "../v3d-render" }
+serde_json = "1"

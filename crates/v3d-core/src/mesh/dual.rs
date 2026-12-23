@@ -14,7 +14,9 @@ struct Fx(u64);
 
 impl Hasher for Fx {
     fn finish(&self) -> u64 {
-        self.0
+        // spread the entropy into the low bits too: the table indexes with them
+        let h = self.0;
+        (h ^ (h >> 32)).wrapping_mul(0xd6e8_feb8_6659_fd93) ^ (h >> 29)
     }
     fn write(&mut self, bytes: &[u8]) {
         for &b in bytes {
