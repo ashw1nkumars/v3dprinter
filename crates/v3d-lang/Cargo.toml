@@ -1,0 +1,10 @@
+[package]
+name = "v3d-lang"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "The v3d part description language"
+
+[dependencies]
+v3d-core = { path = "../v3d-core" }
