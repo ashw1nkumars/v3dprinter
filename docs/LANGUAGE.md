@@ -33,6 +33,7 @@ plate + boss
 
 - Units are millimetres, Z is up, and the build plate is the plane z = 0.
 - Primitives are centred on X and Y with their base at z = 0, so a part sits on the plate until it is moved.
+- The finished part is cut off at z = 0: anything below the build plate is discarded, so blends and offsets cannot bulge under the plate. Move a part up if you want all of it.
 - `array` and `grid` are centred on the origin; `polar` keeps the first copy in place and turns the rest around the Z axis.
 - Surfaces thinner than the meshing cell (by default the longest side of the part divided by 160) may be lost or rounded; set a smaller cell size when exporting.
 

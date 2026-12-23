@@ -79,8 +79,25 @@ pub fn compile(src: &str) -> Result<Program, Vec<Diagnostic>> {
     let mut it = parts.into_iter();
     let first = it.next().expect("at least one part");
     Ok(Program {
-        sdf: it.fold(first, |acc, s| acc.union(&s)),
+        sdf: clip_to_plate(it.fold(first, |acc, s| acc.union(&s))),
     })
+}
+
+/// Parts sit on the build plate, so anything below z = 0 is cut away. Without this a smooth
+/// blend or an offset of a flat base bulges under the plate and can seal a hole that is
+/// drilled from the bottom.
+fn clip_to_plate(sdf: Sdf) -> Sdf {
+    if sdf.bounds().min.z >= 0.0 {
+        return sdf;
+    }
+    const HALF: f64 = 1.0e5;
+    sdf.intersection(
+        &Sdf::cuboid(2.0 * HALF, 2.0 * HALF, HALF, 0.0).translate(v3d_core::vec3(
+            0.0,
+            0.0,
+            HALF / 2.0,
+        )),
+    )
 }
 
 /// Names that failed to evaluate are skipped later so one mistake is reported once.

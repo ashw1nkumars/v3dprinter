@@ -254,3 +254,29 @@ fn deep_expressions_do_not_overflow_the_stack() {
     let e = errors(&src);
     assert!(e[0].message.contains("too long"));
 }
+
+#[test]
+fn nothing_ends_up_below_the_build_plate() {
+    let s = part("sphere(r=5) |> at(z=-3)");
+    assert!(s.bounds().min.z >= 0.0);
+    assert!(!inside(&s, 0.0, 0.0, -1.0) && inside(&s, 0.0, 0.0, 1.0));
+    // a part that is already on the plate is left alone
+    assert_eq!(part("box(10)").bounds().min.z, 0.0);
+}
+
+#[test]
+fn smooth_blend_of_flush_bottoms_does_not_seal_a_hole_drilled_from_below() {
+    let knob = "union(cylinder(d=30, h=14), cylinder(d=18, h=20), r=2) - box(2, 2, 16) |> at(x=15) |> polar(24) - cylinder(d=6, h=12)";
+    let s = part(knob);
+    assert!(s.bounds().min.z >= 0.0);
+    let m = v3d_core::mesh_sdf(&s, &v3d_core::MeshOptions::default()).unwrap();
+    let v = m.validate();
+    assert!(v.is_valid(), "{:?}", v.problems());
+    assert_eq!((v.shells, v.sealed_cavities), (1, 0));
+    assert!(
+        m.bounds().unwrap().min.z >= -0.05,
+        "z min {} (within a fraction of a cell of the plate)",
+        m.bounds().unwrap().min.z
+    );
+    assert!(!inside(&s, 0.0, 0.0, 1.0), "the bore is open from below");
+}
