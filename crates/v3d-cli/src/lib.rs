@@ -1,6 +1,7 @@
 //! The `v3d` command line tool as a library, so the commands can be tested.
 
 pub mod args;
+pub mod mcp;
 pub mod pipeline;
 
 use pipeline::{
@@ -17,6 +18,7 @@ usage:
   v3d check <part.v3d> [--json]
   v3d render <part.v3d> -o preview.png [--size PIXELS] [--resolution MM]
   v3d export <part.v3d> -o part.stl|part.3mf|part.glb [--resolution MM] [--ascii]
+  v3d mcp [--out-dir DIR]     MCP server on stdin and stdout (default out dir ./v3d-out)
 
 Use `-` instead of a file name to read the part from standard input.
 Units are millimetres and Z is up. The language reference is in docs/LANGUAGE.md.";
@@ -93,6 +95,7 @@ pub fn run(argv: &[String]) -> Outcome {
         "check" => check(rest),
         "render" => render(rest),
         "export" => export_cmd(rest),
+        "mcp" => mcp_cmd(rest),
         other => Outcome::usage(&format!("unknown command `{other}`")),
     }
 }
@@ -238,5 +241,17 @@ fn export_cmd(rest: &[String]) -> Outcome {
             Err(e) => Outcome::fail(format!("could not write {out}: {e}\n")),
         },
         Err(e) => Outcome::fail(format!("{name}: {e}\n")),
+    }
+}
+
+fn mcp_cmd(rest: &[String]) -> Outcome {
+    let p = match args::parse(rest, &["out-dir"], &[]) {
+        Ok(p) => p,
+        Err(e) => return Outcome::usage(&e),
+    };
+    let dir = std::path::PathBuf::from(p.value("out-dir").unwrap_or("./v3d-out"));
+    match mcp::run_stdio(dir) {
+        Ok(()) => Outcome::ok(String::new()),
+        Err(e) => Outcome::fail(format!("mcp server stopped: {e}\n")),
     }
 }
