@@ -2,6 +2,10 @@
 
 A small, fast 3D modeling engine for coding agents.
 
+<p align="center"><img src="docs/identity/reel.svg" alt="v3dprinter identity reel" width="100%"></p>
+
+Identity reel, also as [MP4](docs/identity/reel.mp4).
+
 An agent (or a person) describes a part in a tiny declarative language. v3dprinter builds it as a
 signed distance field, turns it into a watertight triangle mesh that is checked to be a closed,
 oriented 2-manifold, renders preview images the agent can look at, and exports STL, 3MF or GLB.
